@@ -341,14 +341,6 @@
             font-weight: bold;
         }
 
-        .vertex-info {
-            background-color: var(--bg-color);
-            padding: 1rem;
-            border: 2px solid var(--graph-color);
-            border-radius: 4px;
-            margin: 1rem 0;
-        }
-
         .quadratic-properties {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -566,20 +558,35 @@
         let zoomLevel = 1;
         let showGrid = true;
 
-        // Inicialización
+        // Inicialización cuando el DOM está listo
         document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
             initializeGraph();
             updateEquation();
-            solveQuadratic();
         });
 
-        // Cambio de tema
-        document.getElementById('theme-select').addEventListener('change', function() {
-            const theme = this.value;
-            document.body.setAttribute('data-theme', theme);
-            redrawGraph();
-            announceToScreenReader(`Tema cambiado a ${theme}`);
-        });
+        // Configurar event listeners
+        function setupEventListeners() {
+            // Event listeners para inputs con actualización inmediata
+            document.getElementById('coeff-a').addEventListener('input', handleInputChange);
+            document.getElementById('coeff-b').addEventListener('input', handleInputChange);
+            document.getElementById('coeff-c').addEventListener('input', handleInputChange);
+            
+            // Cambio de tema
+            document.getElementById('theme-select').addEventListener('change', function() {
+                const theme = this.value;
+                document.body.setAttribute('data-theme', theme);
+                redrawGraph();
+                announceToScreenReader(`Tema cambiado a ${theme}`);
+            });
+        }
+
+        // Manejar cambios en los inputs
+        function handleInputChange() {
+            updateEquation();
+            // Opcional: resolver automáticamente si quieres actualización en tiempo real
+            // solveQuadratic();
+        }
 
         // Cambio de tamaño de fuente
         function changeFontSize(size) {
@@ -597,28 +604,7 @@
             announceToScreenReader(audioEnabled ? 'Audio activado' : 'Audio desactivado');
         }
 
-        // Inicializar gráfico
-        function initializeGraph() {
-            graphCanvas = document.getElementById('graph-canvas');
-            graphCtx = graphCanvas.getContext('2d');
-            
-            // Ajustar resolución para pantallas de alta densidad
-            const rect = graphCanvas.getBoundingClientRect();
-            const dpr = window.devicePixelRatio || 1;
-            graphCanvas.width = rect.width * dpr;
-            graphCanvas.height = rect.height * dpr;
-            graphCtx.scale(dpr, dpr);
-            graphCanvas.style.width = rect.width + 'px';
-            graphCanvas.style.height = rect.height + 'px';
-
-            // Event listeners para interactividad
-            graphCanvas.addEventListener('click', onGraphClick);
-            graphCanvas.addEventListener('keydown', onGraphKeydown);
-            
-            redrawGraph();
-        }
-
-        // Actualizar ecuación visual
+        // Actualizar ecuación cuando cambian los valores
         function updateEquation() {
             const a = parseFloat(document.getElementById('coeff-a').value) || 1;
             const b = parseFloat(document.getElementById('coeff-b').value) || 0;
@@ -627,23 +613,12 @@
             currentEquation = { a, b, c };
             
             // Formatear ecuación
-            let equationText = '';
-            if (a !== 1) equationText += a;
-            equationText += 'x²';
-            
-            if (b > 0) equationText += ` + ${b}x`;
-            else if (b < 0) equationText += ` - ${Math.abs(b)}x`;
-            
-            if (c > 0) equationText += ` + ${c}`;
-            else if (c < 0) equationText += ` - ${Math.abs(c)}`;
-            
-            equationText += ' = 0';
-            
+            let equationText = formatEquation(a, b, c);
             document.getElementById('equation-text').textContent = equationText;
             
             // Calcular discriminante
             const discriminant = b * b - 4 * a * c;
-            document.getElementById('discriminant-value').textContent = `Δ = ${b}² - 4(${a})(${c}) = ${discriminant}`;
+            document.getElementById('discriminant-value').textContent = `Δ = (${b})² - 4(${a})(${c}) = ${discriminant}`;
             
             let discriminantMeaning;
             if (discriminant > 0) {
@@ -663,7 +638,40 @@
             updateQuadraticProperties();
             
             // Redibujar gráfico
-            redrawGraph();
+            if (graphCanvas) {
+                redrawGraph();
+            }
+        }
+
+        // Formatear ecuación para mostrar
+        function formatEquation(a, b, c) {
+            let equationText = '';
+            
+            // Término cuadrático
+            if (a === 1) {
+                equationText = 'x²';
+            } else if (a === -1) {
+                equationText = '-x²';
+            } else {
+                equationText = `${a}x²`;
+            }
+            
+            // Término lineal
+            if (b > 0) {
+                equationText += ` + ${b === 1 ? '' : b}x`;
+            } else if (b < 0) {
+                equationText += ` - ${Math.abs(b) === 1 ? '' : Math.abs(b)}x`;
+            }
+            
+            // Término independiente
+            if (c > 0) {
+                equationText += ` + ${c}`;
+            } else if (c < 0) {
+                equationText += ` - ${Math.abs(c)}`;
+            }
+            
+            equationText += ' = 0';
+            return equationText;
         }
 
         // Conversión a Braille (simplificada)
@@ -679,7 +687,32 @@
                 return sign + '⠼' + numStr.split('').map(digit => brailleNumbers[digit] || digit).join('');
             };
             
-            return `${getBrailleNumber(a)}⠭⠘⠃ ${b >= 0 ? '⠖' : '⠤'} ${getBrailleNumber(Math.abs(b))}⠭ ${c >= 0 ? '⠖' : '⠤'} ${getBrailleNumber(Math.abs(c))} ⠶ ⠼⠚`;
+            let braille = '';
+            if (a !== 0) braille += `${getBrailleNumber(a)}⠭⠘⠃`;
+            if (b !== 0) braille += ` ${b >= 0 ? '⠖' : '⠤'} ${getBrailleNumber(Math.abs(b))}⠭`;
+            if (c !== 0) braille += ` ${c >= 0 ? '⠖' : '⠤'} ${getBrailleNumber(Math.abs(c))}`;
+            braille += ' ⠶ ⠼⠚';
+            
+            return braille;
+        }
+
+        // Actualizar propiedades de la cuadrática
+        function updateQuadraticProperties() {
+            const { a, b, c } = currentEquation;
+            
+            // Vértice
+            const xVertex = -b / (2 * a);
+            const yVertex = a * xVertex * xVertex + b * xVertex + c;
+            document.getElementById('vertex-info').textContent = `(${xVertex.toFixed(2)}, ${yVertex.toFixed(2)})`;
+            
+            // Eje de simetría
+            document.getElementById('axis-info').textContent = `x = ${xVertex.toFixed(2)}`;
+            
+            // Concavidad
+            document.getElementById('concavity-info').textContent = a > 0 ? 'Hacia arriba' : 'Hacia abajo';
+            
+            // Intercepto y
+            document.getElementById('y-intercept-info').textContent = `y = ${c}`;
         }
 
         // Cambiar método de resolución
@@ -752,7 +785,7 @@
             steps.push({
                 number: 3,
                 description: 'Calcular el discriminante',
-                equation: `Δ = ${b}² - 4(${a})(${c}) = ${discriminant}`,
+                equation: `Δ = (${b})² - 4(${a})(${c}) = ${discriminant}`,
                 explanation: 'El discriminante determina la naturaleza de las raíces'
             });
 
@@ -760,4 +793,541 @@
                 const sqrtDiscriminant = Math.sqrt(discriminant);
                 steps.push({
                     number: 4,
-                    description: 'Calc
+                    description: 'Calcular la raíz cuadrada del discriminante',
+                    equation: `√${discriminant} = ${sqrtDiscriminant.toFixed(4)}`,
+                    explanation: 'Calculamos la raíz cuadrada del discriminante'
+                });
+
+                const x1 = (-b + sqrtDiscriminant) / (2 * a);
+                const x2 = (-b - sqrtDiscriminant) / (2 * a);
+
+                steps.push({
+                    number: 5,
+                    description: 'Aplicar las dos soluciones',
+                    equation: `x₁ = (${-b} + ${sqrtDiscriminant.toFixed(4)}) / ${2 * a} = ${x1.toFixed(4)}`,
+                    explanation: 'Primera raíz usando el signo positivo'
+                });
+
+                if (discriminant > 0) {
+                    steps.push({
+                        number: 6,
+                        description: 'Segunda raíz',
+                        equation: `x₂ = (${-b} - ${sqrtDiscriminant.toFixed(4)}) / ${2 * a} = ${x2.toFixed(4)}`,
+                        explanation: 'Segunda raíz usando el signo negativo'
+                    });
+                }
+            } else {
+                steps.push({
+                    number: 4,
+                    description: 'Raíces complejas',
+                    equation: `x = ${-b / (2 * a)} ± ${Math.sqrt(-discriminant) / (2 * a)}i`,
+                    explanation: 'Como el discriminante es negativo, las raíces son números complejos'
+                });
+            }
+
+            return steps;
+        }
+
+        // Resolver por factorización
+        function solveByFactoring(a, b, c) {
+            const steps = [];
+            
+            steps.push({
+                number: 1,
+                description: 'Ecuación original',
+                equation: `${a}x² + ${b}x + ${c} = 0`,
+                explanation: 'Intentaremos factorizar esta ecuación cuadrática'
+            });
+
+            // Buscar factores
+            const discriminant = b * b - 4 * a * c;
+            
+            if (discriminant >= 0 && Number.isInteger(Math.sqrt(discriminant))) {
+                const sqrtD = Math.sqrt(discriminant);
+                const x1 = (-b + sqrtD) / (2 * a);
+                const x2 = (-b - sqrtD) / (2 * a);
+                
+                if (Number.isInteger(x1) || Number.isInteger(x2)) {
+                    steps.push({
+                        number: 2,
+                        description: 'Factorización encontrada',
+                        equation: `(x - ${x1})(x - ${x2}) = 0`,
+                        explanation: 'Factorizamos la ecuación en términos lineales'
+                    });
+
+                    steps.push({
+                        number: 3,
+                        description: 'Aplicar la propiedad del producto cero',
+                        equation: `x - ${x1} = 0  o  x - ${x2} = 0`,
+                        explanation: 'Si el producto de dos factores es cero, al menos uno debe ser cero'
+                    });
+
+                    steps.push({
+                        number: 4,
+                        description: 'Soluciones',
+                        equation: `x = ${x1}  o  x = ${x2}`,
+                        explanation: 'Despejamos x de cada factor'
+                    });
+                } else {
+                    steps.push({
+                        number: 2,
+                        description: 'Factorización compleja',
+                        equation: 'Esta ecuación no se factoriza fácilmente con números enteros',
+                        explanation: 'Usaremos otro método como la fórmula general'
+                    });
+                }
+            } else {
+                steps.push({
+                    number: 2,
+                    description: 'No factorizable con números reales',
+                    equation: 'Esta ecuación no se puede factorizar con números reales',
+                    explanation: 'El discriminante es negativo o no es un cuadrado perfecto'
+                });
+            }
+
+            return steps;
+        }
+
+        // Resolver completando el cuadrado
+        function solveByCompleting(a, b, c) {
+            const steps = [];
+
+            steps.push({
+                number: 1,
+                description: 'Ecuación original',
+                equation: `${a}x² + ${b}x + ${c} = 0`,
+                explanation: 'Completaremos el cuadrado para resolver esta ecuación'
+            });
+
+            if (a !== 1) {
+                steps.push({
+                    number: 2,
+                    description: 'Dividir por el coeficiente principal',
+                    equation: `x² + ${(b/a).toFixed(4)}x + ${(c/a).toFixed(4)} = 0`,
+                    explanation: `Dividimos toda la ecuación entre ${a} para que el coeficiente de x² sea 1`
+                });
+            }
+
+            const bNorm = b / a;
+            const cNorm = c / a;
+            const halfB = bNorm / 2;
+            const completingTerm = halfB * halfB;
+
+            steps.push({
+                number: a !== 1 ? 3 : 2,
+                description: 'Mover el término constante',
+                equation: `x² + ${bNorm.toFixed(4)}x = ${(-cNorm).toFixed(4)}`,
+                explanation: 'Movemos el término constante al lado derecho'
+            });
+
+            steps.push({
+                number: a !== 1 ? 4 : 3,
+                description: 'Completar el cuadrado',
+                equation: `x² + ${bNorm.toFixed(4)}x + ${completingTerm.toFixed(4)} = ${(-cNorm + completingTerm).toFixed(4)}`,
+                explanation: `Sumamos (${bNorm.toFixed(4)}/2)² = ${completingTerm.toFixed(4)} a ambos lados`
+            });
+
+            steps.push({
+                number: a !== 1 ? 5 : 4,
+                description: 'Factorizar el cuadrado perfecto',
+                equation: `(x + ${halfB.toFixed(4)})² = ${(-cNorm + completingTerm).toFixed(4)}`,
+                explanation: 'El lado izquierdo es ahora un cuadrado perfecto'
+            });
+
+            const rightSide = -cNorm + completingTerm;
+            if (rightSide >= 0) {
+                const sqrtRight = Math.sqrt(rightSide);
+                steps.push({
+                    number: a !== 1 ? 6 : 5,
+                    description: 'Tomar raíz cuadrada',
+                    equation: `x + ${halfB.toFixed(4)} = ±${sqrtRight.toFixed(4)}`,
+                    explanation: 'Tomamos la raíz cuadrada de ambos lados'
+                });
+
+                steps.push({
+                    number: a !== 1 ? 7 : 6,
+                    description: 'Soluciones finales',
+                    equation: `x = ${(-halfB + sqrtRight).toFixed(4)}  o  x = ${(-halfB - sqrtRight).toFixed(4)}`,
+                    explanation: 'Despejamos x restando el término constante'
+                });
+            } else {
+                steps.push({
+                    number: a !== 1 ? 6 : 5,
+                    description: 'Raíces complejas',
+                    equation: `x = ${-halfB.toFixed(4)} ± ${Math.sqrt(-rightSide).toFixed(4)}i`,
+                    explanation: 'Como el lado derecho es negativo, las soluciones son complejas'
+                });
+            }
+
+            return steps;
+        }
+
+        // Mostrar pasos de resolución
+        function displaySteps(steps) {
+            currentSteps = steps;
+            const container = document.getElementById('solution-steps');
+            container.innerHTML = '';
+
+            steps.forEach((step) => {
+                const stepDiv = document.createElement('div');
+                stepDiv.className = 'step';
+                stepDiv.innerHTML = `
+                    <div class="step-number">Paso ${step.number}:</div>
+                    <div><strong>${step.description}</strong></div>
+                    <div class="equation-display">${step.equation}</div>
+                    <div>${step.explanation}</div>
+                `;
+                container.appendChild(stepDiv);
+            });
+        }
+
+        // Mostrar raíces
+        function displayRoots(a, b, c) {
+            const discriminant = b * b - 4 * a * c;
+            const container = document.getElementById('roots-container');
+            container.innerHTML = '';
+
+            if (discriminant > 0) {
+                const sqrtD = Math.sqrt(discriminant);
+                const x1 = (-b + sqrtD) / (2 * a);
+                const x2 = (-b - sqrtD) / (2 * a);
+                
+                container.innerHTML = `
+                    <div class="root">x₁ = ${x1.toFixed(4)}</div>
+                    <div class="root">x₂ = ${x2.toFixed(4)}</div>
+                    <p>Verificación: Sustituye estos valores en la ecuación original para comprobar.</p>
+                `;
+            } else if (discriminant === 0) {
+                const x = -b / (2 * a);
+                container.innerHTML = `
+                    <div class="root">x = ${x.toFixed(4)} (raíz doble)</div>
+                    <p>La parábola toca el eje x en exactamente un punto.</p>
+                `;
+            } else {
+                const realPart = -b / (2 * a);
+                const imagPart = Math.sqrt(-discriminant) / (2 * a);
+                container.innerHTML = `
+                    <div class="root">x₁ = ${realPart.toFixed(4)} + ${imagPart.toFixed(4)}i</div>
+                    <div class="root">x₂ = ${realPart.toFixed(4)} - ${imagPart.toFixed(4)}i</div>
+                    <p>Las raíces son números complejos. La parábola no cruza el eje x.</p>
+                `;
+            }
+
+            showMessage('¡Ecuación resuelta exitosamente!', 'success');
+        }
+
+        // Inicializar gráfico
+        function initializeGraph() {
+            graphCanvas = document.getElementById('graph-canvas');
+            if (!graphCanvas) return;
+            
+            graphCtx = graphCanvas.getContext('2d');
+            
+            // Ajustar resolución para pantallas de alta densidad
+            const rect = graphCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            graphCanvas.width = rect.width * dpr;
+            graphCanvas.height = rect.height * dpr;
+            graphCtx.scale(dpr, dpr);
+            graphCanvas.style.width = rect.width + 'px';
+            graphCanvas.style.height = rect.height + 'px';
+
+            // Event listeners para interactividad
+            graphCanvas.addEventListener('click', onGraphClick);
+            graphCanvas.addEventListener('keydown', onGraphKeydown);
+            
+            redrawGraph();
+        }
+
+        // Redibujar gráfico
+        function redrawGraph() {
+            if (!graphCtx || !graphCanvas) return;
+
+            const { a, b, c } = currentEquation;
+            const width = graphCanvas.width / (window.devicePixelRatio || 1);
+            const height = graphCanvas.height / (window.devicePixelRatio || 1);
+            
+            // Limpiar canvas
+            graphCtx.clearRect(0, 0, width, height);
+            
+            // Configurar sistema de coordenadas
+            const scale = 20 * zoomLevel;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            
+            // Dibujar cuadrícula si está activada
+            if (showGrid) {
+                drawGrid(width, height, scale, centerX, centerY);
+            }
+            
+            // Dibujar ejes
+            drawAxes(width, height, centerX, centerY);
+            
+            // Dibujar función cuadrática
+            drawQuadratic(a, b, c, width, height, scale, centerX, centerY);
+            
+            // Marcar raíces
+            markRoots(a, b, c, scale, centerX, centerY);
+            
+            // Marcar vértice
+            markVertex(a, b, c, scale, centerX, centerY);
+        }
+
+        // Dibujar cuadrícula
+        function drawGrid(width, height, scale, centerX, centerY) {
+            const style = getComputedStyle(document.body);
+            graphCtx.strokeStyle = style.getPropertyValue('--grid-color');
+            graphCtx.lineWidth = 0.5;
+            
+            // Líneas verticales
+            for (let i = -Math.ceil(centerX / scale); i <= Math.ceil((width - centerX) / scale); i++) {
+                const x = centerX + i * scale;
+                graphCtx.beginPath();
+                graphCtx.moveTo(x, 0);
+                graphCtx.lineTo(x, height);
+                graphCtx.stroke();
+            }
+            
+            // Líneas horizontales
+            for (let i = -Math.ceil(centerY / scale); i <= Math.ceil((height - centerY) / scale); i++) {
+                const y = centerY + i * scale;
+                graphCtx.beginPath();
+                graphCtx.moveTo(0, y);
+                graphCtx.lineTo(width, y);
+                graphCtx.stroke();
+            }
+        }
+
+        // Dibujar ejes
+        function drawAxes(width, height, centerX, centerY) {
+            const style = getComputedStyle(document.body);
+            graphCtx.strokeStyle = style.getPropertyValue('--text-color');
+            graphCtx.lineWidth = 2;
+            
+            // Eje X
+            graphCtx.beginPath();
+            graphCtx.moveTo(0, centerY);
+            graphCtx.lineTo(width, centerY);
+            graphCtx.stroke();
+            
+            // Eje Y
+            graphCtx.beginPath();
+            graphCtx.moveTo(centerX, 0);
+            graphCtx.lineTo(centerX, height);
+            graphCtx.stroke();
+        }
+
+        // Dibujar función cuadrática
+        function drawQuadratic(a, b, c, width, height, scale, centerX, centerY) {
+            const style = getComputedStyle(document.body);
+            graphCtx.strokeStyle = style.getPropertyValue('--graph-color');
+            graphCtx.lineWidth = 3;
+            
+            graphCtx.beginPath();
+            let firstPoint = true;
+            
+            for (let pixelX = 0; pixelX < width; pixelX += 2) {
+                const x = (pixelX - centerX) / scale;
+                const y = a * x * x + b * x + c;
+                const pixelY = centerY - y * scale;
+                
+                if (pixelY >= 0 && pixelY <= height) {
+                    if (firstPoint) {
+                        graphCtx.moveTo(pixelX, pixelY);
+                        firstPoint = false;
+                    } else {
+                        graphCtx.lineTo(pixelX, pixelY);
+                    }
+                }
+            }
+            
+            graphCtx.stroke();
+        }
+
+        // Marcar raíces
+        function markRoots(a, b, c, scale, centerX, centerY) {
+            const discriminant = b * b - 4 * a * c;
+            if (discriminant < 0) return;
+            
+            const style = getComputedStyle(document.body);
+            graphCtx.fillStyle = style.getPropertyValue('--success-color');
+            
+            if (discriminant === 0) {
+                const x = -b / (2 * a);
+                const pixelX = centerX + x * scale;
+                graphCtx.beginPath();
+                graphCtx.arc(pixelX, centerY, 6, 0, 2 * Math.PI);
+                graphCtx.fill();
+            } else {
+                const sqrtD = Math.sqrt(discriminant);
+                const x1 = (-b + sqrtD) / (2 * a);
+                const x2 = (-b - sqrtD) / (2 * a);
+                
+                const pixelX1 = centerX + x1 * scale;
+                const pixelX2 = centerX + x2 * scale;
+                
+                graphCtx.beginPath();
+                graphCtx.arc(pixelX1, centerY, 6, 0, 2 * Math.PI);
+                graphCtx.fill();
+                
+                graphCtx.beginPath();
+                graphCtx.arc(pixelX2, centerY, 6, 0, 2 * Math.PI);
+                graphCtx.fill();
+            }
+        }
+
+        // Marcar vértice
+        function markVertex(a, b, c, scale, centerX, centerY) {
+            const xVertex = -b / (2 * a);
+            const yVertex = a * xVertex * xVertex + b * xVertex + c;
+            
+            const pixelX = centerX + xVertex * scale;
+            const pixelY = centerY - yVertex * scale;
+            
+            const style = getComputedStyle(document.body);
+            graphCtx.fillStyle = style.getPropertyValue('--primary-color');
+            graphCtx.beginPath();
+            graphCtx.arc(pixelX, pixelY, 8, 0, 2 * Math.PI);
+            graphCtx.fill();
+        }
+
+        // Controles del gráfico
+        function resetZoom() {
+            zoomLevel = 1;
+            document.getElementById('zoom-level').value = 1;
+            redrawGraph();
+            announceToScreenReader('Zoom restablecido');
+        }
+
+        function toggleGrid() {
+            showGrid = !showGrid;
+            redrawGraph();
+            announceToScreenReader(showGrid ? 'Cuadrícula activada' : 'Cuadrícula desactivada');
+        }
+
+        function updateZoom() {
+            zoomLevel = parseFloat(document.getElementById('zoom-level').value);
+            redrawGraph();
+            announceToScreenReader(`Zoom ajustado a ${(zoomLevel * 100).toFixed(0)}%`);
+        }
+
+        function describeGraph() {
+            const { a, b, c } = currentEquation;
+            const discriminant = b * b - 4 * a * c;
+            const xVertex = -b / (2 * a);
+            const yVertex = a * xVertex * xVertex + b * xVertex + c;
+            
+            let description = `La función cuadrática ${formatEquation(a, b, c)} es una parábola que `;
+            description += a > 0 ? 'abre hacia arriba' : 'abre hacia abajo';
+            description += `. Su vértice está en el punto (${xVertex.toFixed(2)}, ${yVertex.toFixed(2)}).`;
+            
+            if (discriminant > 0) {
+                const sqrtD = Math.sqrt(discriminant);
+                const x1 = (-b + sqrtD) / (2 * a);
+                const x2 = (-b - sqrtD) / (2 * a);
+                description += ` La parábola cruza el eje x en dos puntos: x = ${x1.toFixed(2)} y x = ${x2.toFixed(2)}.`;
+            } else if (discriminant === 0) {
+                description += ` La parábola toca el eje x en exactamente un punto: x = ${xVertex.toFixed(2)}.`;
+            } else {
+                description += ` La parábola no cruza el eje x, tiene raíces complejas.`;
+            }
+            
+            description += ` El intercepto con el eje y es ${c}.`;
+            
+            speak(description);
+        }
+
+        // Interactividad del gráfico
+        function onGraphClick(event) {
+            const rect = graphCanvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            
+            const scale = 20 * zoomLevel;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            
+            const mathX = (x - centerX) / scale;
+            const mathY = (centerY - y) / scale;
+            const functionY = currentEquation.a * mathX * mathX + currentEquation.b * mathX + currentEquation.c;
+            
+            announceToScreenReader(`Punto clickeado: x = ${mathX.toFixed(2)}, función evalúa a ${functionY.toFixed(2)}`);
+        }
+
+        function onGraphKeydown(event) {
+            // Navegación por teclado del gráfico
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+                event.preventDefault();
+                // Implementar navegación por teclado si es necesario
+                announceToScreenReader('Navegación por teclado del gráfico activa');
+            }
+        }
+
+        // Funciones de audio y accesibilidad
+        function readSolution() {
+            if (!currentSteps.length) {
+                speak('No hay solución para leer. Por favor, resuelve una ecuación primero.');
+                return;
+            }
+
+            let fullText = `Solución de la ecuación cuadrática usando ${currentMethod}: `;
+            currentSteps.forEach(step => {
+                fullText += `${step.description}. ${step.equation}. ${step.explanation}. `;
+            });
+
+            speak(fullText);
+        }
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'es-ES';
+                utterance.rate = 0.8;
+                speechSynthesis.speak(utterance);
+            } else {
+                announceToScreenReader(text);
+            }
+        }
+
+        function announceToScreenReader(message) {
+            const announcement = document.createElement('div');
+            announcement.setAttribute('aria-live', 'polite');
+            announcement.className = 'sr-only';
+            announcement.textContent = message;
+            document.body.appendChild(announcement);
+            setTimeout(() => document.body.removeChild(announcement), 1000);
+        }
+
+        function showMessage(message, type) {
+            const existingMessage = document.querySelector('.success-message, .error-message');
+            if (existingMessage) {
+                existingMessage.remove();
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = type === 'success' ? 'success-message' : 'error-message';
+            messageDiv.textContent = message;
+            messageDiv.setAttribute('role', 'alert');
+
+            const container = document.querySelector('.main-content');
+            container.appendChild(messageDiv);
+
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.parentNode.removeChild(messageDiv);
+                }
+            }, 5000);
+
+            announceToScreenReader(message);
+        }
+
+        // Soporte para navegación por teclado
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.target.tagName === 'BUTTON') {
+                e.target.click();
+            }
+        });
+    </script>
+</body>
+</html>
+
